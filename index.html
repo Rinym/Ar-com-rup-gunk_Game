@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>อาคมรับจ้าง 3D</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;800&family=Srisakdi:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#d4a845;--gold2:#ffd77a;--red:#8b0000;--red2:#ff3b2f;--panel:rgba(14,5,4,.88);}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;color:#ecdcb8;font-family:'Sarabun',sans-serif;overflow:hidden;user-select:none}
+#c{position:fixed;inset:0;display:block}
+.hidden{display:none!important}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.85) 100%)}
+#flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,rgba(255,0,0,.35),rgba(120,0,0,.95));opacity:0;mix-blend-mode:screen}
+.box{background:var(--panel);border:1px solid rgba(212,168,69,.45);border-radius:10px;box-shadow:0 0 18px rgba(139,0,0,.45),inset 0 0 12px rgba(0,0,0,.8);padding:10px 14px}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:10px}
+#hudL{min-width:230px}#hudL .day{font-family:'Srisakdi',cursive;font-size:26px;color:var(--gold2);text-shadow:0 0 10px #ff5a00}
+.qbar,.sbar,.tbar{height:8px;background:#200;border:1px solid #5a3a10;border-radius:5px;overflow:hidden;margin:5px 0}
+.qbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a6a10,var(--gold2));transition:width .4s}
+.sbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#a06000,#ff2a00);transition:width .4s}
+#hudC{text-align:center}.lbl{font-size:13px;color:#c9a878}
+#flames{margin-top:4px;height:36px}
+.flame{width:22px;height:34px;display:inline-block;margin:0 6px;position:relative}
+.flame::before{content:'';position:absolute;left:3px;bottom:0;width:16px;height:30px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 75%,#fff6b0 0,#ffb030 35%,#ff4a00 68%,transparent 72%);filter:drop-shadow(0 0 8px #ff7a00);animation:fl .14s infinite alternate}
+.flame.out::before{background:radial-gradient(circle at 50% 75%,#555 0,#222 40%,transparent 72%);filter:none;animation:none;opacity:.5}
+@keyframes fl{from{transform:scaleY(1) rotate(-3deg)}to{transform:scaleY(1.12) rotate(3deg)}}
+#hudR{min-width:250px}#hItems{font-size:12px;color:#b9a070;margin-top:4px;line-height:1.5}
+#clues{position:fixed;right:12px;top:150px;width:290px;max-height:42vh;overflow:auto;font-size:13.5px}
+#clues h3{color:var(--gold2);font-size:15px;margin-bottom:6px;border-bottom:1px solid #5a3a10;padding-bottom:4px}
+#clueList li{list-style:none;margin:5px 0;padding-left:8px;border-left:2px solid var(--red2);line-height:1.35}
+#clueList li b{color:var(--gold)}
+#dialog{position:fixed;left:50%;transform:translateX(-50%);bottom:78px;width:min(880px,94vw);background:var(--panel);border:1px solid rgba(212,168,69,.5);border-radius:12px;padding:12px 18px;box-shadow:0 0 25px rgba(139,0,0,.5)}
+#dName{color:var(--gold2);font-weight:800;font-size:15px;margin-bottom:3px}
+#dText{font-size:17px;line-height:1.5;min-height:26px}
+#dText.bad{color:#ff7a6a}#dText.good{color:#9fe08a}
+#choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{font-family:'Sarabun',sans-serif;cursor:pointer}
+.cbtn,#actions button,.btn{background:linear-gradient(#3a0d08,#1a0504);color:#f3dfb0;border:1px solid var(--gold);border-radius:8px;padding:7px 14px;font-size:15px;transition:.15s}
+.cbtn:hover:not(:disabled),#actions button:hover:not(:disabled),.btn:hover:not(:disabled){background:linear-gradient(#6a160c,#2a0806);box-shadow:0 0 12px #ff5a00;color:#fff}
+button:disabled{opacity:.38;cursor:not-allowed}
+#actions{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#actions button span{display:inline-block;background:var(--gold);color:#200;border-radius:4px;padding:0 6px;margin-right:6px;font-weight:800;font-size:12px}
+#actions button.main{border-color:var(--red2);box-shadow:0 0 10px rgba(255,50,30,.5)}
+#tip{position:fixed;pointer-events:none;background:rgba(0,0,0,.85);border:1px solid var(--gold);color:var(--gold2);padding:3px 9px;border-radius:6px;font-size:13px;display:none;z-index:50}
+#toast{position:fixed;top:140px;left:50%;transform:translateX(-50%);background:rgba(60,5,0,.92);border:1px solid var(--red2);padding:8px 18px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:60;font-size:15px}
+#toast.show{opacity:1}
+#banner{position:fixed;top:32%;left:0;right:0;text-align:center;pointer-events:none;opacity:0;transition:opacity .6s;z-index:40}
+#banner.show{opacity:1}
+#banner h1{font-family:'Srisakdi',cursive;font-size:clamp(40px,8vw,84px);color:var(--gold2);text-shadow:0 0 25px #ff3a00,0 0 4px #000}
+#banner p{font-size:20px;color:#f0c890;text-shadow:0 0 8px #000}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;z-index:30}
+.ov.show{display:flex}
+.panel{background:linear-gradient(#1c0806,#0c0302);border:1px solid var(--gold);border-radius:14px;padding:22px 26px;max-width:min(980px,94vw);max-height:90vh;overflow:auto;box-shadow:0 0 40px rgba(180,0,0,.5)}
+.panel h2{font-family:'Srisakdi',cursive;color:var(--gold2);font-size:34px;text-shadow:0 0 12px #ff3a00;margin-bottom:8px}
+.title{font-family:'Srisakdi',cursive;font-size:clamp(48px,9vw,92px);color:var(--gold2);text-shadow:0 0 30px #ff2a00;text-align:center;line-height:1.1}
+.sub{text-align:center;color:#d0a070;margin-bottom:14px}
+.panel p,.panel li{line-height:1.6}
+.panel ul{margin:6px 0 10px 20px}
+.modes{display:flex;gap:10px;justify-content:center;margin:14px 0}
+.modes .btn.sel{background:linear-gradient(#8a1a0c,#3a0806);box-shadow:0 0 14px #ff5a00}
+.big{display:block;margin:16px auto 0;font-size:20px;padding:10px 40px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid #4a2a10;padding:6px 8px;vertical-align:top;text-align:left}
+th{background:#3a0d08;color:var(--gold2)}
+tr.n td{background:rgba(30,40,30,.35)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:middle;border:1px solid #fff4}
+#diagGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:12px 0}
+#diagGrid .btn small{display:block;color:var(--gold);font-size:12px}
+.none{border-color:#7ac07a!important}
+#exo{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;width:min(820px,94vw);z-index:25}
+.exoHead{display:flex;justify-content:space-between;align-items:center}
+#exoTitle{font-family:'Srisakdi',cursive;font-size:28px;color:#ff6a4a;text-shadow:0 0 12px #f00}
+.tbar{height:12px}.tbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff2a00,#ffb000)}
+#chant{font-size:24px;text-align:center;margin:10px 0;line-height:1.7}
+.seg{opacity:.35;margin:0 4px;transition:.2s}
+.seg.cur{opacity:1;color:var(--gold2);text-shadow:0 0 10px #ff7a00;font-weight:800}
+.seg.done{opacity:.85;color:#ffcc55;text-decoration:line-through}
+.seg u{text-decoration-color:#ff5a3a;text-decoration-thickness:3px}
+#target{text-align:center;font-size:34px;margin:4px 0;color:#887}
+#target .ok{color:#ffd77a;text-shadow:0 0 10px #ff7a00}
+#exoInput{width:100%;font-size:24px;padding:8px 12px;background:#0a0202;color:#fff;border:2px solid var(--gold);border-radius:8px;font-family:'Sarabun';text-align:center;outline:none}
+#exoInput.err{border-color:#ff2a2a;box-shadow:0 0 12px #f00}
+.mic{text-align:center;color:#ff8a6a;animation:pulse 1s infinite alternate;font-size:18px}
+@keyframes pulse{from{opacity:.5}to{opacity:1}}
+#heard{text-align:center;color:#bbb;min-height:24px;margin-top:4px}
+.sum{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;font-size:18px;margin:10px 0}
+.okmsg{color:#9fe08a;text-align:center;font-size:18px}.badmsg{color:#ff6a5a;text-align:center;font-size:18px}
+#shopGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;margin-top:10px}
+.item{border:1px solid #5a3a10;border-radius:10px;padding:10px;background:rgba(40,10,5,.6)}
+.item h4{color:var(--gold2)}.item p{font-size:13px;color:#c8a888;min-height:36px}
+.item .row{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.danger{color:#ff6a5a}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vignette"></div><div id="flash"></div>
+
+<div id="hud" class="hidden">
+  <div class="box" id="hudL">
+    <div class="day" id="hDay">วันที่ 1</div>
+    <div>เงิน <b id="hMoney">฿0</b> / เป้า <b id="hQuota">฿500</b></div>
+    <div class="qbar"><i id="hQbar"></i></div>
+    <div>คนไข้ <b id="hPat">0/0</b></div>
+  </div>
+  <div class="box" id="hudC"><div class="lbl">ไฟตะบะ</div><div id="flames"></div></div>
+  <div class="box" id="hudR">
+    <div class="lbl">ความสงสัยของชาวบ้าน <b id="hSuspT">0%</b></div>
+    <div class="sbar"><i id="hSusp"></i></div>
+    <div id="hItems"></div>
+  </div>
+</div>
+<div id="clues" class="box hidden"><h3>บันทึกเบาะแส</h3><ul id="clueList"></ul></div>
+<div id="dialog" class="hidden"><div id="dName"></div><div id="dText"></div><div id="choices"></div></div>
+<div id="actions" class="hidden">
+  <button data-act="ask"><span>1</span>ซักถามอาการ</button>
+  <button data-act="water"><span>2</span>สาดน้ำมนต์</button>
+  <button data-act="incense"><span>3</span>จุดธูปดูควัน</button>
+  <button data-act="manual"><span>4</span>สมุดคู่มือ</button>
+  <button data-act="diagnose" class="main"><span>5</span>วินิจฉัย</button>
+</div>
+<div id="tip"></div><div id="toast"></div>
+<div id="banner"><h1 id="bTitle"></h1><p id="bSub"></p></div>
+
+<!-- START -->
+<div class="ov show" id="startOv"><div class="panel">
+  <div class="title">อาคมรับจ้าง 3D</div>
+  <div class="sub">สำนักหมอผีรับจ้าง · ซักอาการ · ไล่ผี · (หรือหลอกกินเงิน)</div>
+  <ul>
+    <li>หาเงินให้ถึง <b>เป้าหมายรายวัน</b> เพื่อส่งค่าขึ้นครู ถ้าไม่ถึงเป้าจะจบเกม</li>
+    <li>ใช้ <b>ซักถาม / สาดน้ำมนต์ / จุดธูปดูควัน</b> แล้วเทียบกับ <b>สมุดคู่มือ</b></li>
+    <li>ทายชนิดผีผิด หรือไล่คนที่ผีเข้าจริงกลับบ้าน ผีจะสวนกลับและ <b>ไฟตะบะ</b> จะดับไป 1 ดวง ถ้าดับหมดจะเสียสติ</li>
+    <li>หลอกทำพิธีให้คนปกติก็ได้เงิน แต่ <b>ความสงสัยของชาวบ้าน</b> จะเพิ่มขึ้น ถ้าถึง 100% ตำรวจจะมาจับ</li>
+    <li>ถ้าทายถูกจะเข้าพิธีสวดคาถา ต้องพิมพ์หรือพูดให้จบก่อนหมดเวลา</li>
+    <li>คลิกอุปกรณ์บนโต๊ะได้โดยตรง หรือใช้ปุ่มลัด 1–5 · ขยับเมาส์เพื่อหันมอง</li>
+  </ul>
+  <div class="sub">เลือกโหมดสวดคาถา</div>
+  <div class="modes">
+    <button class="btn sel" id="mType">⌨ โหมดพิมพ์</button>
+    <button class="btn" id="mVoice">🎙 โหมดไมค์ (th-TH)</button>
+  </div>
+  <button class="btn big" id="startBtn">เปิดสำนัก</button>
+</div></div>
+
+<!-- MANUAL -->
+<div class="ov" id="manOv"><div class="panel">
+  <h2>สมุดคู่มือหมอผี</h2>
+  <div id="manBody"></div>
+  <button class="btn big" onclick="closeOv('manOv')">ปิดสมุด [Esc]</button>
+</div></div>
+
+<!-- DIAGNOSE -->
+<div class="ov" id="diagOv"><div class="panel">
+  <h2>วินิจฉัย</h2>
+  <p id="diagWho"></p>
+  <div id="diagGrid"></div>
+  <button class="btn none" id="diagNone" style="width:100%">✋ ไม่ใช่ผี ให้กลับบ้านไปหาหมอ (ได้ค่าตรวจ)</button>
+  <button class="btn big" onclick="closeOv('diagOv')">ยกเลิก</button>
+</div></div>
+
+<!-- EXORCISM -->
+<div id="exo" class="hidden"><div class="box">
+  <div class="exoHead"><span id="exoTitle">พิธีไล่ผี</span><button class="btn" id="exoMode">สลับโหมด</button></div>
+  <div class="tbar"><i id="exoTime"></i></div>
+  <div id="chant"></div>
+  <div id="typeBox"><div id="target"></div><input id="exoInput" autocomplete="off" spellcheck="false" placeholder="พิมพ์คาถาท่อนที่เรืองแสง..."></div>
+  <div id="voiceBox" class="hidden"><div class="mic">🎙 กำลังฟัง... เปล่งคาถาให้ชัด (คำขีดเส้นใต้คือคำสำคัญ)</div><div id="heard"></div></div>
+</div></div>
+
+<!-- DAY END / SHOP -->
+<div class="ov" id="dayOv"><div class="panel">
+  <h2 id="dayTitle">จบวัน</h2>
+  <div id="dayBody"></div>
+  <div id="shopWrap"><h3 style="color:var(--gold2);margin-top:10px">ร้านค่าครู · เงินคงเหลือ <span id="shopMoney"></span></h3><div id="shopGrid"></div></div>
+  <button class="btn big" id="dayBtn">ต่อไป</button>
+</div></div>
+
+<!-- GAME OVER -->
+<div class="ov" id="overOv"><div class="panel" style="text-align:center">
+  <div class="title" style="color:#ff4a3a">จบสิ้นแล้ว...</div>
+  <p id="overReason" style="font-size:20px;margin:10px 0"></p>
+  <p id="overStats"></p>
+  <button class="btn big" id="restartBtn">เริ่มใหม่</button>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+if(typeof THREE==='undefined'){document.body.innerHTML='<h2 style="color:#f66;padding:40px">โหลด Three.js ไม่สำเร็จ กรุณาเชื่อมต่ออินเทอร์เน็ต</h2>';}
+const $=id=>document.getElementById(id);
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=n=>'฿'+Math.round(n).toLocaleString('th-TH');
+const easeOut=k=>1-Math.pow(1-k,3), easeIn=k=>k*k*k;
+
+/* ================= AUDIO (Web Audio synth) ================= */
+const AudioSys={
+  ctx:null,master:null,
+  init(){ if(this.ctx)return; const AC=window.AudioContext||window.webkitAudioContext; this.ctx=new AC();
+    this.master=this.ctx.createGain(); this.master.gain.value=.7; this.master.connect(this.ctx.destination);
+    const len=this.ctx.sampleRate*2; this.nb=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
+    const d=this.nb.getChannelData(0); for(let i=0;i<len;i++)d[i]=Math.random()*2-1; this.ambience(); },
+  tone(f,dur,type='sine',gain=.3,delay=0,slide=null){ if(!this.ctx)return; const c=this.ctx,t=c.currentTime+delay;
+    const o=c.createOscillator(); o.type=type; o.frequency.setValueAtTime(f,t); if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+dur);
+    const g=c.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(gain,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t+dur+.05); },
+  noise(dur,type,freq,gain,q=1){ if(!this.ctx)return null; const c=this.ctx,t=c.currentTime;
+    const s=c.createBufferSource(); s.buffer=this.nb; s.loop=true; const f=c.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=q;
+    const g=c.createGain(); g.gain.setValueAtTime(gain,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t+dur+.05); return {f,g}; },
+  bell(){ [[523,1],[1318,.55],[2093,.3],[2780,.18],[3520,.1]].forEach(([f,a])=>this.tone(f,3.2*(1-f/6000),'sine',.2*a)); },
+  coin(){ this.tone(988,.12,'square',.07); this.tone(1319,.4,'square',.07,.09); },
+  splash(){ this.noise(.7,'highpass',2500,.35); this.noise(.35,'bandpass',700,.25); },
+  whoosh(){ const n=this.noise(1.6,'bandpass',300,.28,2); if(n)n.f.frequency.exponentialRampToValueAtTime(1800,this.ctx.currentTime+1.5); },
+  bang(){ this.tone(95,.6,'sine',.9,0,28); this.noise(.5,'lowpass',500,.9); this.tone(440,1,'sawtooth',.16,.02,210); this.tone(466,1,'sawtooth',.16,.02,225); this.tone(1200,.8,'square',.05,.05,2600); },
+  thud(){ this.tone(70,.3,'sine',.6,0,38); this.noise(.15,'lowpass',300,.45); },
+  tick(){ this.tone(1800,.03,'square',.025); },
+  good(){ [523,659,784,1046].forEach((f,i)=>this.tone(f,.6,'triangle',.12,i*.1)); },
+  bad(){ this.tone(200,.7,'sawtooth',.15,0,80); },
+  scream(){ this.tone(1300,.9,'sawtooth',.11,0,2400); this.tone(1390,.9,'sawtooth',.09,0,2550); this.noise(.6,'highpass',3000,.15); },
+  giggle(){ for(let i=0;i<7;i++) this.tone(900+Math.random()*450,.09,'triangle',.11,i*.1,700); },
+  sob(){ for(let i=0;i<3;i++) this.tone(320,.38,'sine',.12,i*.42,220); },
+  siren(){ for(let i=0;i<4;i++) this.tone(650,.5,'square',.06,i*.5,1000); },
+  ambience(){ const c=this.ctx; const s=c.createBufferSource(); s.buffer=this.nb; s.loop=true;
+    const f=c.createBiquadFilter(); f.type='bandpass'; f.frequency.value=420; f.Q.value=.7; const g=c.createGain(); g.gain.value=.05;
+    const l1=c.createOscillator(); l1.frequency.value=.13; const lg1=c.createGain(); lg1.gain.value=260; l1.connect(lg1); lg1.connect(f.frequency);
+    const l2=c.createOscillator(); l2.frequency.value=.07; const lg2=c.createGain(); lg2.gain.value=.035; l2.connect(lg2); lg2.connect(g.gain);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(); l1.start(); l2.start();
+    const o1=c.createOscillator(); o1.frequency.value=55; const o2=c.createOscillator(); o2.frequency.value=82.4;
+    this.drone=c.createGain(); this.drone.gain.value=.035; o1.connect(this.drone); o2.connect(this.drone); this.drone.connect(this.master); o1.start(); o2.start(); },
+  setTension(v){ if(this.drone) this.drone.gain.setTargetAtTime(.035+v*.09,this.ctx.currentTime,.3); }
+};
+
+/* ================= GAME DATA ================= */
+const TYPES={
+ pob:{id:'pob',name:'ผีปอบ',ghost:true,tier:1,smoke:'เขียวคล้ำ',smokeHex:0x2e8b2e,water:'ดิ้นพล่าน ร้องโหยหวนเสียงต่ำ',wfx:'thrash',eye:0x66ff33,pose:'possessed',
+  look:'ผอมแห้งแต่ท้องป่อง มุมปากมีคราบแดงๆ',hint:'หิวโหยผิดปกติ อยากกินของดิบคาว รับของ/มรดกจากคนเลี้ยงผี สัตว์ในเล้าหาย',
+  ans:{sym:['ช่วงนี้หิวตลอดเวลา อยากกินของดิบๆ คาวๆ','กินข้าวห้าจานยังไม่อิ่มเลยหมอ ท้องเหมือนไม่มีก้น'],origin:['รับผ้าซิ่นเก่าเป็นมรดกจากยายท้ายหมู่บ้านที่เพิ่งตาย','ไปกินข้าวบ้านแม่หม้ายที่ชาวบ้านลือว่าเลี้ยงของ'],night:['ไก่ในเล้าหายไปทีละตัว... ตื่นมาปากเปื้อนเลือด','ตอนดึกชอบย่องเข้าครัวไปแทะเนื้อดิบ']},
+  chant:[['โอม','โอม'],['ปอบเอ๋ย','ปอบ'],['จงออกไป','ออกไป'],['อย่าสิงกาย','สิง'],['ด้วยอำนาจครู','ครู']]},
+ taihong:{id:'taihong',name:'ผีตายโหง',ghost:true,tier:2,smoke:'แดงเลือด',smokeHex:0xcc1020,water:'ดิ้นพล่าน ร้องโหยหวนเสียงต่ำ',wfx:'thrash',eye:0xff1010,pose:'possessed',
+  look:'ผิวซีดเขียว มีรอยฟกช้ำตามตัว',hint:'ตัวเย็นเฉียบ เห็นภาพอุบัติเหตุ ไปจุดเกิดเหตุ/โค้งอันตราย ฝันถึงคนตัวเละ',
+  ans:{sym:['ตัวเย็นเฉียบ เห็นภาพรถชนซ้ำไปซ้ำมา','ปวดหัวเหมือนกะโหลกแตก เลือดกำเดาไหลไม่หยุด'],origin:['ขับรถผ่านโค้งร้อยศพ แล้วไปเหยียบพวงมาลัยที่เขาวางไว้','ไปเก็บสร้อยที่ตกอยู่ตรงจุดเกิดเหตุมา'],night:['ได้ยินเสียงเบรกรถดังเอี๊ยดตอนตีสามทุกคืน','ฝันว่ามีคนตัวเละมาขอให้พากลับบ้าน']},
+  chant:[['โอม','โอม'],['วิญญาณเอ๋ย','วิญญาณ'],['เจ้าตายแล้ว','ตาย'],['จงไปสู่สุคติ','สุคติ'],['อย่าวนเวียน','วนเวียน']]},
+ krasue:{id:'krasue',name:'ผีกระสือ',ghost:true,tier:2,smoke:'ส้มเรืองแสง',smokeHex:0xff7a1a,water:'กรีดร้องเสียงแหลมเสียดหู',wfx:'scream',eye:0xff8a00,pose:'possessed',
+  look:'หน้าซีด ริมฝีปากคล้ำ เหงื่อออกท่วม',hint:'อยากกินของเน่าเสีย ไส้ปั่นป่วน มีแสงส้มวาบตอนดึก รับของจากหญิงแปลกหน้า',
+  ans:{sym:['ท้องร่วงไม่หยุด แต่กลับอยากกินของเน่าเสีย','ไส้ปั่นป่วนเหมือนจะหลุดออกมาข้างนอก'],origin:['รับขันหมากเก่าจากหญิงแปลกหน้าในตลาดเช้ามืด','เดินริมทุ่งตอนกลางคืนแล้วเห็นดวงไฟลอยไปมา'],night:['ตอนดึกมีแสงสีส้มวาบออกจากห้อง','ชาวบ้านเห็นหัวลอยไปทางคอกควาย']},
+  chant:[['โอม','โอม'],['กระสือเอ๋ย','กระสือ'],['กลับร่างไป','กลับ'],['ไฟเผาผลาญ','ไฟ'],['ออกไปเดี๋ยวนี้','ออกไป']]},
+ kuman:{id:'kuman',name:'กุมารทองดื้อ',ghost:true,tier:1,smoke:'ทองอร่าม',smokeHex:0xffcc33,water:'หัวเราะคิกคัก ไม่สะทกสะท้าน',wfx:'giggle',eye:0xffd700,pose:'possessed',
+  look:'นั่งแกว่งขาเหมือนเด็ก ยิ้มแปลกๆ',hint:'พูดเสียงเด็ก งอแง อยากกินขนม/น้ำแดง ของเล่นย้ายที่ เช่าบูชาตุ๊กตา',
+  ans:{sym:['หนูอยากกินน้ำแดง! อยากกินขนม!','(พูดเสียงเด็กเล็ก) งอแงไม่หยุดเลยหมอ'],origin:['ไปเช่าบูชาตุ๊กตาเด็กมาจากเน็ต แล้วลืมให้ข้าวให้น้ำ','ซื้อของเล่นเก่าจากแผงมือสองหน้าวัด'],night:['ได้ยินเสียงเด็กวิ่งเล่นในบ้านตอนเที่ยงคืน','ของเล่นในบ้านย้ายที่เองทุกเช้า']},
+  chant:[['โอม','โอม'],['กุมารเอ๋ย','กุมาร'],['อย่าดื้อ','ดื้อ'],['รับขนมแล้ว','ขนม'],['กลับไปบ้าน','กลับ']]},
+ phrai:{id:'phrai',name:'ผีพรายน้ำ',ghost:true,tier:2,smoke:'ฟ้าน้ำเงิน',smokeHex:0x3aa0ff,water:'ดูดซับน้ำมนต์ ยิ้มพอใจ',wfx:'absorb',eye:0x33aaff,pose:'possessed',
+  look:'ผมเปียกลู่ เสื้อชื้น มีกลิ่นคาวน้ำ',hint:'ตัวเปียกชื้น กลิ่นโคลน หายใจไม่อิ่ม เคยเกือบจมน้ำ ร้องเพลงริมน้ำ',
+  ans:{sym:['ตัวเปียกชื้นตลอด มีกลิ่นโคลนติดตัว','หายใจไม่อิ่ม เหมือนจมน้ำอยู่ตลอดเวลา'],origin:['ไปเล่นน้ำที่วังน้ำวนหลังวัด แล้วเกือบจมน้ำ','ไปตกปลาที่บึงร้างตอนพลบค่ำ'],night:['ร้องเพลงกล่อมเสียงหวานๆ ริมตุ่มน้ำตอนดึก','เดินละเมอออกไปที่ท่าน้ำ']},
+  chant:[['โอม','โอม'],['พรายน้ำเอ๋ย','พราย'],['กลับลงน้ำ','น้ำ'],['คืนลมหายใจ','หายใจ'],['ปล่อยเขาไป','ปล่อย']]},
+ tani:{id:'tani',name:'นางตานี',ghost:true,tier:1,smoke:'เขียวอ่อน',smokeHex:0xa8ff6a,water:'ร้องไห้สะอึกสะอื้น',wfx:'cry',eye:0x99ff66,pose:'possessed',
+  look:'ห่มผ้าสีเขียว นั่งพับเพียบเรียบร้อยผิดปกติ',hint:'ร้องไห้สะอื้น ชอบสไบเขียว พูดจาภาษาโบราณ ไปตัด/ใช้ต้นกล้วยตานี',
+  ans:{sym:['ชอบนั่งเหม่อแล้วร้องไห้สะอึกสะอื้น','ชอบห่มสไบสีเขียว พูดจาเหมือนหญิงโบราณ'],origin:['ไปตัดต้นกล้วยตานีหลังบ้านโดยไม่ขอขมา','เอาใบตองจากกอกล้วยหลังบ้านมาห่อขนมขาย'],night:['ตอนดึกออกไปนั่งใต้กอกล้วย','ได้ยินเสียงผู้หญิงเรียกชื่อจากสวนกล้วย']},
+  chant:[['โอม','โอม'],['แม่ตานี','ตานี'],['ข้าขอขมา','ขอขมา'],['กลับคืนต้นกล้วย','กล้วย'],['อย่ารังควาน','รังควาน']]},
+ pret:{id:'pret',name:'เปรต',ghost:true,tier:3,smoke:'ม่วงหม่น',smokeHex:0x9a4aff,water:'กรีดร้องเสียงแหลมเสียดหู',wfx:'scream',eye:0xaa66ff,pose:'possessed',
+  look:'ผอมสูง คอยืดยาว ปากเล็กแห้งผาก',hint:'หิวแต่กินไม่ลง ส่งเสียงหวีด ฝันเห็นคนสูงใหญ่ขอส่วนบุญ ไม่ได้ทำบุญให้ญาติ',
+  ans:{sym:['หิวน้ำแต่กินอะไรไม่ลง คอเหมือนรูเข็ม','ส่งเสียงหวีดแหลมๆ ออกมาเองโดยไม่รู้ตัว'],origin:['เคยขโมยของในวัดตอนเด็ก แล้วไม่เคยคืน','ญาติที่ตายไปไม่ได้ทำบุญไปให้เลย'],night:['ฝันเห็นคนตัวสูงเท่าต้นตาลมาขอส่วนบุญ','ตอนดึกได้ยินเสียงหวีดๆ นอกหน้าต่าง']},
+  chant:[['โอม','โอม'],['เปรตเอ๋ย','เปรต'],['รับส่วนบุญ','บุญ'],['กรวดน้ำให้','กรวดน้ำ'],['ไปสู่ภพดี','ภพ']]},
+ phong:{id:'phong',name:'ผีโพง',ghost:true,tier:2,smoke:'เขียวคล้ำ',smokeHex:0x2e8b2e,water:'นั่งนิ่งเงียบ แต่ดวงตาเรืองแสงวาบ',wfx:'glow',eye:0xccff33,pose:'possessed',
+  look:'มีกลิ่นสาบฉุนลอยมาแตะจมูก',hint:'กลิ่นสาบแรง กินกบเขียดดิบ จมูกเรืองแสงตอนกลางคืน ไปเก็บว่านในป่า',
+  ans:{sym:['ตัวมีกลิ่นสาบแรงมาก อาบน้ำยังไงก็ไม่หาย','ชอบกินกบเขียดดิบๆ'],origin:['ไปเก็บว่านแปลกๆ ในป่ามาปลูก','ไปเหยียบกอว่านในป่าช้า'],night:['จมูกเรืองแสงเหมือนหิ่งห้อยตอนกลางคืน','ออกไปเดินหากินในนาตอนดึก']},
+  chant:[['โอม','โอม'],['ผีโพงเอ๋ย','โพง'],['ดับแสงเสีย','แสง'],['คืนสู่ป่า','ป่า'],['ออกไป','ออกไป']]},
+ fever:{id:'fever',name:'ป่วยไข้',ghost:false,smoke:'ขาวเทา (ปกติ)',smokeHex:0xb0b0b0,water:'สะดุ้งเพราะน้ำเย็น บ่นว่าหนาวสั่น',wfx:'flinch',pose:'shiver',
+  look:'หน้าแดงก่ำ ห่มผ้าห่มมาด้วย',hint:'ตัวร้อน ไอ มีน้ำมูก ตากฝนมา คนรอบตัวป่วยเหมือนกัน',
+  ans:{sym:['ตัวร้อน ไอ มีน้ำมูก ปวดเมื่อยไปทั้งตัว','หนาวสั่นตลอด เห็นภาพเบลอๆ'],origin:['ไปตากฝนมาเมื่อวานซืน','คนที่ทำงานเป็นไข้หวัดกันหลายคน'],night:['นอนละเมอเพ้อเพราะไข้ขึ้นสูง','นอนไม่หลับ ไอทั้งคืน']}},
+ stress:{id:'stress',name:'เครียดสะสม',ghost:false,smoke:'ขาวเทา (ปกติ)',smokeHex:0xb0b0b0,water:'สะดุ้งตกใจ แล้วนั่งนิ่งถอนหายใจ',wfx:'flinch',pose:'fidget',
+  look:'ขอบตาดำคล้ำ มือสั่นนิดๆ',hint:'นอนไม่หลับ ใจสั่น ได้ยินเสียงแว่ว งานหนัก มีหนี้สิน',
+  ans:{sym:['นอนไม่หลับ ใจสั่น ได้ยินเสียงแว่วๆ','หงุดหงิดง่าย ปวดหัวไมเกรน'],origin:['เจ้านายให้ทำงานถึงตีสามทุกวัน','หนี้บัตรเครดิตเต็มวงเงินทุกใบ'],night:['ฝันร้ายว่ามีคนมาทวงหนี้','ตื่นตีสามทุกคืน แล้วนอนต่อไม่ได้']}},
+ hangover:{id:'hangover',name:'เมาค้าง',ghost:false,smoke:'ขาวเทา (ปกติ)',smokeHex:0xb0b0b0,water:'หน้าสดชื่นขึ้น ขอน้ำกินเพิ่ม',wfx:'flinch',pose:'droop',
+  look:'ตาแดงก่ำ กลิ่นเหล้าคละคลุ้ง',hint:'ปวดหัว คลื่นไส้ จำเหตุการณ์ไม่ได้ อาจเห็นภาพหลอน ไปงานเลี้ยงมา',
+  ans:{sym:['ปวดหัวตุบๆ คลื่นไส้ บ้านหมุน','จำอะไรเมื่อคืนไม่ได้เลย เห็นภาพหลอนด้วย'],origin:['ไปงานบวชหมู่บ้านข้างๆ กินเหล้าขาวทั้งคืน','เพื่อนชวนไปฉลองวันเกิดถึงเช้า'],night:['ตื่นมานอนอยู่หน้าศาลพระภูมิ ไม่รู้ไปได้ยังไง','ละเมอพูดภาษาแปลกๆ (เพื่อนบอกว่าร้องคาราโอเกะ)']}},
+ heart:{id:'heart',name:'อกหัก',ghost:false,smoke:'ขาวเทา (ปกติ)',smokeHex:0xb0b0b0,water:'ร้องไห้สะอึกสะอื้น',wfx:'cry',pose:'sob',
+  look:'ตาบวมช้ำ กอดโทรศัพท์แน่น',hint:'ร้องไห้ เหม่อลอย กินไม่ได้นอนไม่หลับ เพิ่งโดนบอกเลิก',
+  ans:{sym:['ร้องไห้ทั้งวัน กินไม่ได้นอนไม่หลับ','เหม่อลอย นั่งฟังเพลงเศร้าทั้งวัน'],origin:['แฟนทิ้งไปแต่งงานกับคนอื่น','โดนบอกเลิกผ่านไลน์'],night:['นั่งดูรูปแฟนเก่าจนถึงเช้า','ฝันว่าแฟนเก่ากลับมาง้อ']}}
+};
+const POOL=[['pob','kuman','tani','taihong'],['krasue','phrai'],['pret','phong']];
+const NORMALS=['fever','stress','hangover','heart'];
+const QUESTIONS=[{k:'sym',q:'มีอาการอะไรบ้าง?'},{k:'origin',q:'ก่อนเป็นแบบนี้ ไปไหนหรือทำอะไรมา?'},{k:'night',q:'ตอนกลางคืนมีอะไรผิดปกติไหม?'}];
+const VAGUE=['อือ... ไม่รู้สิหมอ จำไม่ได้','(คนไข้จ้องหน้าคุณนิ่งๆ ไม่ตอบอะไร)','หึหึหึ... อยากรู้นักเหรอ','(ญาติตอบแทน) เขาไม่ค่อยพูดเลยค่ะหมอ','ก็... เป็นๆ หายๆ อะครับ'];
+const NAMES=['นายสมชาย','นางสมศรี','ป้าบุญมี','ลุงทองดี','น้องแพรว','พี่เอก','ยายจันทร์','นายมานพ','นางสาวกุหลาบ','ลุงเปลี่ยน','พี่ต่าย','น้าเสน่ห์','นายบุญเลิศ','นางลำดวน','พี่หนิง'];
+
+const G={state:'start',chantMode:'type'};
+let P=null;
+const quota=d=>d===1?500:d===2?1200:1200+(d-2)*800+(d-2)*(d-3)*100;
+const mult=()=>1+.45*(G.day-1);
+const ghostFee=t=>Math.round((150+t.tier*80)*mult()/10)*10;
+const checkFee=()=>Math.round(60*mult()/10)*10;
+const vagueChance=()=>Math.min(.45,.1*(G.day-1));
+const misleadChance=()=>Math.min(.4,.08*(G.day-1));
+
+/* ================= THREE.JS SCENE ================= */
+let renderer,scene,camera,flashLight;
+const clickables=[],candles=[];let incenseTips=[],PM=null;
+const CAM_BASE=new THREE.Vector3(0,1.75,1.45),BASE_PITCH=-.3;
+const CAM={yaw:0,pitch:0,tx:0,ty:0,shake:0},FX={red:0};
+const BLACK=new THREE.Color(0x0a0505);
+const bowlPos=new THREE.Vector3(),headTarget=new THREE.Vector3(0,1.68,-1.25);
+
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;}
+function woodTex(base,planks=6){const t=canvasTex(512,512,(x)=>{x.fillStyle=base;x.fillRect(0,0,512,512);const w=512/planks;
+  for(let i=0;i<planks;i++){x.fillStyle=`rgba(0,0,0,${Math.random()*.3})`;x.fillRect(i*w,0,w,512);
+    for(let j=0;j<40;j++){x.strokeStyle=`rgba(${Math.random()<.5?'0,0,0':'140,90,40'},${Math.random()*.25})`;x.lineWidth=Math.random()*2;x.beginPath();const sx=i*w+Math.random()*w;x.moveTo(sx,0);x.bezierCurveTo(sx+rand(-8,8),170,sx+rand(-8,8),340,sx+rand(-6,6),512);x.stroke();}
+    x.fillStyle='rgba(0,0,0,.7)';x.fillRect(i*w,0,3,512);}});t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
+const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.4,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
+function yantraTex(){return canvasTex(256,320,(x,w,h)=>{x.fillStyle='#e4d5b0';x.fillRect(0,0,w,h);x.strokeStyle='#8a0000';x.lineWidth=8;x.strokeRect(8,8,w-16,h-16);x.lineWidth=2;x.strokeRect(20,20,w-40,h-40);
+  x.strokeStyle='#a07a10';x.lineWidth=3;x.beginPath();x.arc(128,150,70,0,Math.PI*2);x.stroke();x.beginPath();x.arc(128,150,50,0,Math.PI*2);x.stroke();
+  x.beginPath();x.moveTo(128,80);x.lineTo(190,190);x.lineTo(66,190);x.closePath();x.stroke();
+  x.fillStyle='#7a0000';x.font='bold 30px serif';x.textAlign='center';x.fillText('อุ',128,162);x.font='bold 20px serif';
+  ['นะ','มะ','พะ','ทะ'].forEach((s,i)=>x.fillText(s,60+i*45,265));['อะ','อุ','มะ'].forEach((s,i)=>x.fillText(s,83+i*45,58));});}
+
+function initScene(){
+  renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputEncoding=THREE.sRGBEncoding;
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x030101);scene.fog=new THREE.FogExp2(0x0b0404,.16);
+  camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.05,40);camera.position.copy(CAM_BASE);
+
+  scene.add(new THREE.AmbientLight(0x40201a,.55));
+  const rim=new THREE.PointLight(0xff2a10,1,5,2);rim.position.set(0,2.2,-2.5);scene.add(rim);
+  const fill=new THREE.DirectionalLight(0x3a4a7a,.18);fill.position.set(-3,4,2);scene.add(fill);
+  flashLight=new THREE.PointLight(0xff0000,0,9,2);flashLight.position.set(0,1.9,0);scene.add(flashLight);
+
+  // Room
+  const fT=woodTex('#2a170c');fT.repeat.set(3,3);
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.MeshStandardMaterial({map:fT,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+  const wT=woodTex('#3a2010',8);wT.repeat.set(2,1);const wallM=new THREE.MeshStandardMaterial({map:wT,roughness:.95});
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(8,4),wallM);back.position.set(0,2,-3.3);scene.add(back);
+  [-3,3].forEach(s=>{const w=new THREE.Mesh(new THREE.PlaneGeometry(8,4),wallM);w.position.set(s,2,0);w.rotation.y=-Math.sign(s)*Math.PI/2;w.receiveShadow=true;scene.add(w);});
+  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.MeshStandardMaterial({color:0x120806}));ceil.rotation.x=Math.PI/2;ceil.position.y=3.6;scene.add(ceil);
+  const cg=new THREE.PlaneGeometry(5.6,3.6,120,1);const pa=cg.attributes.position;
+  for(let i=0;i<pa.count;i++){const x=pa.getX(i);pa.setZ(i,Math.sin(x*9)*.07+Math.sin(x*3.1)*.04);}cg.computeVertexNormals();
+  const curtain=new THREE.Mesh(cg,new THREE.MeshStandardMaterial({color:0x6a0a0a,roughness:.85,side:THREE.DoubleSide}));curtain.position.set(0,1.8,-3);curtain.receiveShadow=true;scene.add(curtain);
+  const goldM=new THREE.MeshStandardMaterial({color:0xc9a24a,metalness:.8,roughness:.3});
+  const rod=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,5.8,8),goldM);rod.rotation.z=Math.PI/2;rod.position.set(0,3.58,-2.95);scene.add(rod);
+  const yan=new THREE.Mesh(new THREE.PlaneGeometry(.8,1),new THREE.MeshStandardMaterial({map:yantraTex(),roughness:.8,emissive:0x221100}));
+  yan.position.set(0,2.55,-2.88);yan.userData.action='diagnose';scene.add(yan);clickables.push(yan);
+  [-.65,.65].forEach(x=>{const gar=new THREE.Mesh(new THREE.TorusGeometry(.16,.035,8,24),new THREE.MeshStandardMaterial({color:0xffb81a,roughness:.7}));gar.position.set(x,2.45,-2.9);scene.add(gar);
+    const gw=new THREE.Mesh(new THREE.TorusGeometry(.16,.015,6,24),new THREE.MeshStandardMaterial({color:0xffffff}));gw.position.set(x,2.45,-2.86);scene.add(gw);});
+
+  // Table
+  const tT=woodTex('#4a2410');const tM=new THREE.MeshStandardMaterial({map:tT,roughness:.7});
+  const top=new THREE.Mesh(new THREE.BoxGeometry(2.7,.08,1.5),tM);top.position.y=.78;top.receiveShadow=true;top.castShadow=true;scene.add(top);
+  [[-1.25,-.65],[1.25,-.65],[-1.25,.65],[1.25,.65]].forEach(([x,z])=>{const l=new THREE.Mesh(new THREE.BoxGeometry(.1,.74,.1),tM);l.position.set(x,.37,z);scene.add(l);});
+  const run=new THREE.Mesh(new THREE.PlaneGeometry(.9,1.52),new THREE.MeshStandardMaterial({color:0x7a0c0c,roughness:.9}));run.rotation.x=-Math.PI/2;run.position.y=.822;run.receiveShadow=true;scene.add(run);
+  [-.45,.45].forEach(x=>{const b=new THREE.Mesh(new THREE.BoxGeometry(.03,.004,1.52),goldM);b.position.set(x,.823,0);scene.add(b);});
+
+  // Candles (spirit flames)
+  const wax=new THREE.MeshStandardMaterial({color:0xeee2c8,roughness:.6});
+  [[-1.05,-.45,.26],[1.05,-.45,.22],[-1.05,.35,.18]].forEach(([x,z,h],i)=>{
+    const g=new THREE.Group();g.position.set(x,.82,z);
+    const plate=new THREE.Mesh(new THREE.CylinderGeometry(.09,.1,.02,16),goldM);plate.position.y=.01;g.add(plate);
+    const body=new THREE.Mesh(new THREE.CylinderGeometry(.04,.042,h,12),wax);body.position.y=.02+h/2;body.castShadow=true;g.add(body);
+    const flame=new THREE.Mesh(new THREE.SphereGeometry(.026,10,8),new THREE.MeshBasicMaterial({color:0xffa030}));flame.scale.set(1,2.3,1);flame.position.y=.02+h+.05;g.add(flame);
+    const core=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),new THREE.MeshBasicMaterial({color:0xfff6c0}));core.position.y=-.005;flame.add(core);
+    const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff8a30,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}));halo.scale.set(.35,.35,1);halo.position.copy(flame.position);g.add(halo);
+    const light=new THREE.PointLight(0xff8a3a,1.3,4.5,2);light.position.set(0,.02+h+.1,0);g.add(light);
+    if(i===0){light.castShadow=true;light.shadow.mapSize.set(512,512);light.shadow.bias=-.002;}
+    g.traverse(o=>o.userData.action='candle');scene.add(g);clickables.push(g);
+    candles.push({g,flame,halo,light,base:1.3,lit:true,k:1});});
+
+  // Holy water bowl
+  const bowl=new THREE.Group();bowl.position.set(-.45,.82,.15);
+  const pts=[[0,0],[.1,0],[.16,.04],[.19,.1],[.205,.15],[.19,.15],[.175,.1],[.145,.05],[0,.03]].map(p=>new THREE.Vector2(p[0],p[1]));
+  const bm=new THREE.Mesh(new THREE.LatheGeometry(pts,28),new THREE.MeshStandardMaterial({color:0xd8b050,metalness:.85,roughness:.25,side:THREE.DoubleSide}));bm.castShadow=true;bowl.add(bm);
+  const water=new THREE.Mesh(new THREE.CircleGeometry(.18,28),new THREE.MeshStandardMaterial({color:0x4a7a9a,emissive:0x0a2030,roughness:.1,metalness:.3}));water.rotation.x=-Math.PI/2;water.position.y=.125;bowl.add(water);
+  for(let i=0;i<5;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(.018,6,5),new THREE.MeshStandardMaterial({color:0xfff8e0}));p.position.set(rand(-.1,.1),.13,rand(-.1,.1));p.scale.y=.5;bowl.add(p);}
+  bowl.traverse(o=>o.userData.action='water');scene.add(bowl);clickables.push(bowl);bowl.getWorldPosition(bowlPos);bowlPos.y+=.15;
+
+  // Incense burner
+  const inc=new THREE.Group();inc.position.set(.45,.82,.1);
+  const pot=new THREE.Mesh(new THREE.CylinderGeometry(.13,.1,.15,18),new THREE.MeshStandardMaterial({color:0x7a5a2a,metalness:.6,roughness:.4}));pot.position.y=.075;pot.castShadow=true;inc.add(pot);
+  const rim2=new THREE.Mesh(new THREE.TorusGeometry(.13,.012,6,24),goldM);rim2.rotation.x=Math.PI/2;rim2.position.y=.15;inc.add(rim2);
+  const sand=new THREE.Mesh(new THREE.CircleGeometry(.12,20),new THREE.MeshStandardMaterial({color:0x8a7a5a}));sand.rotation.x=-Math.PI/2;sand.position.y=.145;inc.add(sand);
+  const tips=[];
+  for(let j=0;j<3;j++){const st=new THREE.Mesh(new THREE.CylinderGeometry(.005,.005,.32,5),new THREE.MeshStandardMaterial({color:0x8a2a1a}));st.position.set(-.04+j*.04,.31,0);st.rotation.z=(j-1)*.14;inc.add(st);
+    const tip=new THREE.Mesh(new THREE.SphereGeometry(.009,6,5),new THREE.MeshBasicMaterial({color:0xff3300}));tip.position.y=.16;st.add(tip);tips.push(tip);}
+  inc.traverse(o=>o.userData.action='incense');scene.add(inc);clickables.push(inc);
+
+  // Manual book
+  const book=new THREE.Group();book.position.set(.98,.82,.38);book.rotation.y=-.3;
+  const cover=new THREE.Mesh(new THREE.BoxGeometry(.3,.05,.4),new THREE.MeshStandardMaterial({color:0x4a0a0a,roughness:.8}));cover.position.y=.025;cover.castShadow=true;book.add(cover);
+  const pages=new THREE.Mesh(new THREE.BoxGeometry(.31,.036,.38),new THREE.MeshStandardMaterial({color:0xd8c8a0}));pages.position.set(.005,.025,0);book.add(pages);
+  const emb=new THREE.Mesh(new THREE.CircleGeometry(.06,20),new THREE.MeshBasicMaterial({color:0xd4a845}));emb.rotation.x=-Math.PI/2;emb.position.y=.052;book.add(emb);
+  book.traverse(o=>o.userData.action='manual');scene.add(book);clickables.push(book);
+
+  // Bell
+  const bell=new THREE.Group();bell.position.set(-.72,.82,-.12);
+  const bp=[[0,.16],[.03,.155],[.05,.12],[.06,.06],[.08,.01],[.085,0]].map(p=>new THREE.Vector2(p[0],p[1]));
+  bell.add(new THREE.Mesh(new THREE.LatheGeometry(bp,20),new THREE.MeshStandardMaterial({color:0xe0b050,metalness:.9,roughness:.25,side:THREE.DoubleSide})));
+  const hd=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.1,8),goldM);hd.position.y=.2;bell.add(hd);
+  bell.traverse(o=>o.userData.action='bell');scene.add(bell);clickables.push(bell);
+
+  // Baisri offering
+  const bai=new THREE.Group();bai.position.set(.62,.82,-.42);
+  [[.12,.1,0],[.09,.09,.09],[.06,.08,.17]].forEach(([r,h,y])=>{const c=new THREE.Mesh(new THREE.ConeGeometry(r,h,8),new THREE.MeshStandardMaterial({color:0x3a7a2a,roughness:.8}));c.position.y=y+h/2;bai.add(c);});
+  const tp=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),new THREE.MeshStandardMaterial({color:0xffffff}));tp.position.y=.29;bai.add(tp);scene.add(bai);
+
+  PM=buildPatient();scene.add(PM.group);
+  scene.updateMatrixWorld(true);
+  incenseTips=tips.map(t=>t.getWorldPosition(new THREE.Vector3()));
+  initParticles();
+}
+
+function buildPatient(){
+  const g=new THREE.Group();
+  const skin=new THREE.MeshStandardMaterial({color:0xc69c6d,roughness:.8}),cloth=new THREE.MeshStandardMaterial({color:0x334455,roughness:.9}),hairM=new THREE.MeshStandardMaterial({color:0x111111,roughness:.7});
+  const torso=new THREE.Mesh(new THREE.CylinderGeometry(.24,.32,.8,12),cloth);torso.position.y=1.05;torso.castShadow=true;g.add(torso);
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.07,.08,.14,8),skin);neck.position.y=1.5;g.add(neck);
+  const head=new THREE.Group();head.position.y=1.68;g.add(head);
+  const skull=new THREE.Mesh(new THREE.SphereGeometry(.19,20,16),skin);skull.scale.set(1,1.12,1);skull.castShadow=true;head.add(skull);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.205,20,12,0,Math.PI*2,0,Math.PI*.55),hairM);hair.position.y=.03;hair.rotation.x=-.3;head.add(hair);
+  const longHair=new THREE.Mesh(new THREE.BoxGeometry(.36,.45,.08),hairM);longHair.position.set(0,-.15,-.14);head.add(longHair);
+  const eyeMat=new THREE.MeshBasicMaterial({color:0x0a0505});
+  const eL=new THREE.Mesh(new THREE.SphereGeometry(.028,10,8),eyeMat);eL.position.set(-.07,.02,.17);head.add(eL);
+  const eR=eL.clone();eR.position.x=.07;head.add(eR);
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.08,.012,.01),new THREE.MeshBasicMaterial({color:0x330000}));mouth.position.set(0,-.09,.18);head.add(mouth);
+  const arms=[];
+  [-1,1].forEach(s=>{const sh=new THREE.Group();sh.position.set(s*.3,1.38,0);g.add(sh);
+    const up=new THREE.Mesh(new THREE.CylinderGeometry(.06,.055,.42,8),cloth);up.position.y=-.21;sh.add(up);
+    const el=new THREE.Group();el.position.y=-.42;sh.add(el);
+    const fo=new THREE.Mesh(new THREE.CylinderGeometry(.05,.045,.4,8),skin);fo.position.y=-.2;el.add(fo);
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),skin);hand.position.y=-.42;el.add(hand);
+    sh.rotation.z=s*.12;arms.push({sh,el});});
+  g.traverse(o=>o.userData.action='ask');clickables.push(g);
+  g.position.set(-4,0,-1.25);
+  return {group:g,head,eyeMat,skin,cloth,longHair,arms,x:-4,lunge:0,shake:0,react:0,eyeGlow:0,eyeColor:new THREE.Color(0xff0000),collapse:0,walking:false};
+}
+function setAppearance(){
+  PM.skin.color.setHex(pick([0xc69c6d,0xb5835a,0xd8ae84,0x9c6b45]));
+  PM.cloth.color.setHex(pick([0x334455,0x5a3a20,0x2a4a2a,0x6a5a3a,0x4a2a4a,0x777766,0x1a2a4a]));
+  PM.longHair.visible=Math.random()<.5;PM.eyeGlow=0;PM.collapse=0;PM.lunge=0;PM.react=0;
+}
+
+/* ===== Particles: smoke, spray, dust ===== */
+const SN=150,WN=280,DN=260;
+let sGeo,sPos,sCol,sVel,sLife,sMax,sSeed,sNext=0,sAcc=0,smokeMat;
+let wGeo,wPos,wCol,wVel,wLife,wMax,wBase,wNext=0;
+let dGeo,dPos;
+const SMOKE={color:new THREE.Color(0x8a8a8a),target:new THREE.Color(0x8a8a8a),burst:0};
+function mkPoints(n,size,opacity){const geo=new THREE.BufferGeometry();const pos=new Float32Array(n*3),col=new Float32Array(n*3);
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const mat=new THREE.PointsMaterial({size,map:glowTex,vertexColors:true,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending});
+  const pts=new THREE.Points(geo,mat);pts.frustumCulled=false;scene.add(pts);return {geo,pos,col,mat};}
+function initParticles(){
+  let r=mkPoints(SN,.3,.9);sGeo=r.geo;sPos=r.pos;sCol=r.col;smokeMat=r.mat;sVel=new Float32Array(SN*3);sLife=new Float32Array(SN);sMax=new Float32Array(SN);sSeed=new Float32Array(SN);
+  r=mkPoints(WN,.06,1);wGeo=r.geo;wPos=r.pos;wCol=r.col;wVel=new Float32Array(WN*3);wLife=new Float32Array(WN);wMax=new Float32Array(WN);wBase=new Float32Array(WN*3);
+  r=mkPoints(DN,.025,.55);dGeo=r.geo;dPos=r.pos;
+  for(let i=0;i<DN;i++){dPos[i*3]=rand(-2.8,2.8);dPos[i*3+1]=rand(0,3.4);dPos[i*3+2]=rand(-3,1.5);r.col[i*3]=1;r.col[i*3+1]=.75;r.col[i*3+2]=.45;}
+}
+function spawnSmoke(){const i=sNext;sNext=(sNext+1)%SN;const tip=pick(incenseTips);
+  sPos[i*3]=tip.x;sPos[i*3+1]=tip.y;sPos[i*3+2]=tip.z;sVel[i*3]=rand(-.02,.02);sVel[i*3+1]=rand(.12,.24);sVel[i*3+2]=rand(-.02,.02);
+  sLife[i]=0;sMax[i]=rand(3.5,6);sSeed[i]=Math.random()*10;}
+function updateSmoke(dt,t){
+  SMOKE.burst-=dt;const rate=SMOKE.burst>0?50:9;sAcc+=dt*rate;while(sAcc>1){sAcc--;spawnSmoke();}
+  SMOKE.color.lerp(SMOKE.target,Math.min(1,dt*1.5));
+  smokeMat.size+=((SMOKE.burst>0?.42:.26)-smokeMat.size)*Math.min(1,dt*2);
+  const amp=SMOKE.burst>0?.95:.5;
+  for(let i=0;i<SN;i++){
+    if(sLife[i]>=sMax[i]){sCol[i*3]=sCol[i*3+1]=sCol[i*3+2]=0;continue;}
+    sLife[i]+=dt;const k=sLife[i]/sMax[i];
+    sPos[i*3]+=sVel[i*3]*dt+Math.sin(t*1.3+sSeed[i])*.05*dt*(1+k*4);sPos[i*3+1]+=sVel[i*3+1]*dt;sPos[i*3+2]+=sVel[i*3+2]*dt+Math.cos(t+sSeed[i])*.02*dt;
+    const a=(k<.1?k/.1:1-(k-.1)/.9)*amp;
+    sCol[i*3]=SMOKE.color.r*a;sCol[i*3+1]=SMOKE.color.g*a;sCol[i*3+2]=SMOKE.color.b*a;}
+  sGeo.attributes.position.needsUpdate=sGeo.attributes.color.needsUpdate=true;}
+function spray(from,to,hex,count=140,spd=2.6,up=1){const c=new THREE.Color(hex);const dir=to.clone().sub(from);const dist=dir.length();dir.normalize();
+  for(let n=0;n<count;n++){const i=wNext;wNext=(wNext+1)%WN;
+    wPos[i*3]=from.x+rand(-.03,.03);wPos[i*3+1]=from.y;wPos[i*3+2]=from.z+rand(-.03,.03);const s=spd*rand(.7,1.15);
+    wVel[i*3]=dir.x*s+rand(-.35,.35);wVel[i*3+1]=dir.y*s+up*rand(.6,1.3)+rand(-.2,.2);wVel[i*3+2]=dir.z*s+rand(-.35,.35);
+    wLife[i]=0;wMax[i]=rand(.6,1.1)*dist/spd*1.4;wBase[i*3]=c.r;wBase[i*3+1]=c.g;wBase[i*3+2]=c.b;}}
+function updateSpray(dt){for(let i=0;i<WN;i++){if(wLife[i]>=wMax[i]){wCol[i*3]=wCol[i*3+1]=wCol[i*3+2]=0;continue;}
+  wLife[i]+=dt;wVel[i*3+1]-=4*dt;wPos[i*3]+=wVel[i*3]*dt;wPos[i*3+1]+=wVel[i*3+1]*dt;wPos[i*3+2]+=wVel[i*3+2]*dt;
+  const a=1-wLife[i]/wMax[i];wCol[i*3]=wBase[i*3]*a;wCol[i*3+1]=wBase[i*3+1]*a;wCol[i*3+2]=wBase[i*3+2]*a;}
+  wGeo.attributes.position.needsUpdate=wGeo.attributes.color.needsUpdate=true;}
+function updateDust(dt,t){for(let i=0;i<DN;i++){dPos[i*3+1]+=dt*.03;dPos[i*3]+=Math.sin(t*.3+i)*dt*.02;if(dPos[i*3+1]>3.4)dPos[i*3+1]=0;}dGeo.attributes.position.needsUpdate=true;}
+
+/* ===== Candles / Patient / Camera ===== */
+function updateCandleState(){candles.forEach((c,i)=>{const lit=i<G.sanity;if(c.lit&&!lit){AudioSys.whoosh();}c.lit=lit;});renderFlamesHUD();}
+function updateCandles(dt,t){candles.forEach((c,i)=>{c.k+=((c.lit?1:0)-c.k)*Math.min(1,dt*3);
+  const fl=.82+.12*Math.sin(t*13+i*3)+.06*Math.sin(t*31+i)+Math.random()*.06;
+  c.light.intensity=c.base*fl*c.k;c.flame.visible=c.k>.05;c.flame.scale.set(c.k,2.3*c.k*(.9+.15*Math.sin(t*20+i)),c.k);
+  c.flame.position.x=Math.sin(t*7+i)*.004;c.halo.material.opacity=.55*c.k*fl;});}
+function updatePatient(dt,t){
+  const p=PM;p.react=Math.max(0,p.react-dt*1.2);p.eyeGlow=Math.max(0,p.eyeGlow-dt*.6);
+  const ty=P?P.type:null;let base=0;const pose=ty?ty.pose:'idle';
+  if(ty&&ty.ghost&&!p.walking&&p.collapse<.1){base=.05+.02*G.day;if(Math.random()<dt*.25)p.react=Math.max(p.react,.35);
+    if(G.state==='consult'&&Math.random()<dt*Math.max(.02,.2-.05*(G.day-1))){p.eyeGlow=1;p.eyeColor.setHex(ty.eye);}}
+  if(EX.active)base=.25+.75*(1-EX.time/EX.max);
+  const sh=Math.min(1.6,base+p.react+p.shake);const j=()=>(Math.random()-.5)*sh*.05;
+  const walk=p.walking?Math.abs(Math.sin(t*8))*.05:0;
+  p.group.position.set(p.x+j(),walk+p.lunge*.12-p.collapse*.12,-1.25+p.lunge*1.45+j());
+  let hx=0,hy=0,hz=0,br=Math.sin(t*1.6)*.01;
+  switch(pose){case'shiver':hz=Math.sin(t*30)*.02;break;case'fidget':hy=Math.sin(t*.9)*.3;hx=Math.sin(t*2.3)*.05;break;
+    case'droop':hx=.35+Math.sin(t*.8)*.05;hz=Math.sin(t*.6)*.15;break;case'sob':hx=.3;br+=Math.abs(Math.sin(t*5))*.012;break;
+    case'possessed':hz=Math.sin(t*.7)*.25;hx=-.1;hy=Math.sin(t*.37)*.2;break;}
+  hx+=p.collapse*.7;
+  p.head.rotation.set(hx+j()*4,hy+j()*4,hz+j()*6);p.head.position.y=1.68+br;
+  p.arms.forEach(a=>{a.sh.rotation.x=-.15-p.lunge*1.2+j()*3;a.el.rotation.x=-1.35+p.lunge+j()*2;});
+  p.eyeMat.color.copy(BLACK).lerp(p.eyeColor,p.eyeGlow);}
+function updateCamera(dt,t){CAM.yaw+=(CAM.tx-CAM.yaw)*Math.min(1,dt*4);CAM.pitch+=(CAM.ty-CAM.pitch)*Math.min(1,dt*4);
+  CAM.shake=Math.max(0,CAM.shake-dt*1.6);const s=CAM.shake*CAM.shake;const r=()=>Math.random()-.5;
+  camera.position.set(CAM_BASE.x-CAM.yaw*.3+r()*s*.15,CAM_BASE.y+Math.sin(t*.7)*.008+r()*s*.15,CAM_BASE.z+r()*s*.1);
+  camera.rotation.set(BASE_PITCH+CAM.pitch+r()*s*.08,CAM.yaw+r()*s*.08,r()*s*.12,'YXZ');}
+const tweens=[];function tween(dur,fn,done){tweens.push({e:0,dur,fn,done});}
+function updateTweens(dt){for(let i=tweens.length-1;i>=0;i--){const w=tweens[i];w.e+=dt;const k=Math.min(1,w.e/w.dur);w.fn(k);if(k>=1){tweens.splice(i,1);w.done&&w.done();}}}
+function lunge(){tween(.18,k=>PM.lunge=easeOut(k),()=>setTimeout(()=>tween(.7,k=>PM.lunge=1-k),380));}
+function ghostAttack(hex){AudioSys.bang();CAM.shake=1.25;FX.red=1;PM.eyeColor.setHex(hex||0xff0000);PM.eyeGlow=1;PM.react=1.2;lunge();}
+function patientEnter(cb){PM.x=-3.8;PM.walking=true;tween(1.6,k=>PM.x=-3.8*(1-easeOut(k)),()=>{PM.walking=false;cb&&cb();});}
+function patientExit(cb){PM.walking=true;tween(1.4,k=>PM.x=3.8*easeIn(k),()=>{PM.walking=false;cb&&cb();});}
+
+/* ================= UI HELPERS ================= */
+let twTimer=null,toastT=null;
+function say(name,text,cls=''){$('dName').textContent=name;const el=$('dText');el.className=cls;clearInterval(twTimer);let i=0;el.textContent='';
+  twTimer=setInterval(()=>{i+=2;el.textContent=text.slice(0,i);if(i>=text.length)clearInterval(twTimer);},20);}
+function setChoices(list){const c=$('choices');c.innerHTML='';list.forEach(o=>{const b=document.createElement('button');b.className='cbtn';b.textContent=o.label;b.disabled=!!o.disabled;b.onclick=o.fn;c.appendChild(b);});}
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600);}
+function banner(title,sub){$('bTitle').textContent=title;$('bSub').textContent=sub||'';$('banner').classList.add('show');setTimeout(()=>$('banner').classList.remove('show'),2300);}
+function openOv(id){$(id).classList.add('show');}
+function closeOv(id){$(id).classList.remove('show');}
+function anyOv(){return document.querySelector('.ov.show')!==null;}
+function showGameUI(v){['hud','dialog','actions','clues'].forEach(id=>$(id).classList.toggle('hidden',!v));}
+function renderFlamesHUD(){$('flames').innerHTML=Array.from({length:3},(_,i)=>`<span class="flame ${i<G.sanity?'':'out'}"></span>`).join('');}
+function updateHUD(){$('hDay').textContent='วันที่ '+G.day;$('hMoney').textContent=fmt(G.money);const q=quota(G.day);$('hQuota').textContent=fmt(q);
+  $('hQbar').style.width=Math.min(100,G.money/q*100)+'%';$('hPat').textContent=Math.min(G.patientIdx+1,G.patientsToday)+'/'+G.patientsToday;
+  $('hSusp').style.width=G.suspicion+'%';$('hSuspT').textContent=Math.round(G.suspicion)+'%';$('hSuspT').className=G.suspicion>=70?'danger':'';
+  $('hItems').innerHTML=`น้ำมนต์พิเศษ x${G.specialWater} · ธูปทอง x${G.goldIncense}<br>ตะกรุด x${G.shield} · สายสิญจน์ +${G.bonusTime} วิ`;renderFlamesHUD();}
+function updateButtons(){document.querySelectorAll('#actions button').forEach(b=>{b.disabled=b.dataset.act!=='manual'&&G.state!=='consult';});}
+function addClue(tag,text){P.clues.push(`<b>${tag}:</b> ${text}`);$('clueList').innerHTML=P.clues.map(c=>`<li>${c}</li>`).join('');}
+
+/* ================= GAME FLOW ================= */
+function newGame(){Object.assign(G,{day:1,money:0,earnedToday:0,totalEarned:0,sanity:3,suspicion:0,patientIdx:0,patientsToday:0,bonusTime:0,specialWater:0,goldIncense:0,shield:0,exorcised:0,faked:0,state:'busy'});
+  candles.forEach(c=>c.lit=true);renderFlamesHUD();startDay();}
+function startDay(){G.patientsToday=Math.min(7,4+Math.floor((G.day-1)/2));G.patientIdx=0;G.earnedToday=0;G.state='busy';
+  showGameUI(true);updateHUD();updateButtons();$('clueList').innerHTML='';say('สำนักอาคมรับจ้าง','จุดเทียน ตั้งขันน้ำมนต์... รอคนไข้คนแรก');setChoices([]);
+  banner('วันที่ '+G.day,`เป้าหมาย ${fmt(quota(G.day))} · คนไข้ ${G.patientsToday} ราย`);AudioSys.bell();
+  if(G.day===1)setTimeout(()=>toast('เคล็ดลับ: เก็บเบาะแสให้ครบ แล้วเปิดสมุดคู่มือ [4] เทียบดู'),2500);
+  if(G.day===2)setTimeout(()=>toast('จากวันนี้ไป เบาะแสอาจกำกวมหรือหลอกตา ใช้ของวิเศษช่วยยืนยัน'),2500);
+  setTimeout(nextPatient,1900);}
+function nextPatient(){if(G.state==='over')return;
+  if(G.patientIdx>=G.patientsToday){endDay();return;}
+  G.state='busy';updateButtons();updateHUD();
+  const ghostP=Math.min(.75,.55+.04*(G.day-1));const pool=POOL.slice(0,Math.min(G.day,3)).flat();
+  const type=TYPES[Math.random()<ghostP?pick(pool):pick(NORMALS)];
+  P={type,name:pick(NAMES),asked:new Set(),waterUsed:0,incenseUsed:0,clues:[]};
+  $('clueList').innerHTML='';SMOKE.target.setHex(0x8a8a8a);setAppearance();setChoices([]);
+  say('','มีเสียงฝีเท้าเดินเข้ามาในสำนัก...');
+  patientEnter(()=>{if(G.state==='over')return;G.state='consult';updateButtons();
+    say('ญาติคนไข้',`หมอช่วยดู${P.name}ด้วย... ${type.look}`);addClue('ลักษณะ',type.look);AudioSys.thud();});}
+function earn(n){G.money+=n;G.earnedToday+=n;G.totalEarned+=n;AudioSys.coin();updateHUD();}
+function addSusp(n){G.suspicion=clamp(G.suspicion+n,0,100);updateHUD();
+  if(G.suspicion>=100){G.state='over';setTimeout(()=>{AudioSys.siren();gameOver('ชาวบ้านจับได้ว่าคุณหลอกทำพิธี! ตำรวจบุกจับถึงสำนัก');},1800);}}
+function loseSanity(){if(G.shield>0){G.shield--;updateHUD();toast('ตะกรุดรับเคราะห์แทน! ไฟตะบะไม่ดับ');return;}
+  G.sanity=Math.max(0,G.sanity-1);updateCandleState();updateHUD();
+  if(G.sanity<=0){G.state='over';setTimeout(()=>gameOver('ไฟตะบะดับสิ้น... คุณเสียสติ หัวเราะอยู่คนเดียวในสำนักมืด'),1800);}}
+function leave(delay=2200){setTimeout(()=>{if(G.state==='over')return;G.state='busy';updateButtons();setChoices([]);
+  patientExit(()=>{if(G.state==='over')return;G.patientIdx++;nextPatient();});},delay);}
+
+/* ===== Investigation ===== */
+function doAction(a){
+  if(a==='bell'){AudioSys.bell();return;}
+  if(a==='candle'){toast(`ไฟตะบะเหลือ ${G.sanity} ดวง`);return;}
+  if(a==='manual'){if(G.state!=='start')openManual();return;}
+  if(G.state!=='consult'||anyOv())return;
+  if(a==='ask')openAsk();else if(a==='water')useWater();else if(a==='incense')useIncense();else if(a==='diagnose')openDiag();}
+function openAsk(){say('คุณ (หมอผี)','จะถามอะไรดี?');
+  setChoices(QUESTIONS.map(q=>({label:q.q,disabled:P.asked.has(q.k),fn:()=>ask(q)})).concat([{label:'ยกเลิก',fn:()=>setChoices([])}]));}
+function ask(q){P.asked.add(q.k);setChoices([]);const ans=Math.random()<vagueChance()?pick(VAGUE):pick(P.type.ans[q.k]);
+  AudioSys.tick();say(P.name,'“'+ans+'”');addClue('ถาม',ans);PM.react=Math.max(PM.react,.2);}
+function useWater(){let accurate=G.day===1;
+  if(P.waterUsed>0){if(G.specialWater<=0){toast('น้ำมนต์หมดขันแล้ว (ซื้อน้ำมนต์พิเศษเพื่อสาดซ้ำ)');return;}G.specialWater--;accurate=true;updateHUD();}
+  P.waterUsed++;const mislead=!accurate&&Math.random()<misleadChance();
+  const shown=mislead?pick(Object.values(TYPES).filter(x=>x.water!==P.type.water)):P.type;
+  spray(bowlPos,headTarget,0x88ccff,160,2.6,1);AudioSys.splash();G.state='busy';updateButtons();
+  setTimeout(()=>{if(G.state==='over')return;waterReact(shown);
+    say('ผลน้ำมนต์',`${P.name}${shown.water}${accurate&&P.waterUsed>1?' (น้ำมนต์พิเศษ: แม่นยำ)':''}`);
+    addClue('น้ำมนต์',shown.water+(accurate&&P.waterUsed>1?' ✔':''));G.state='consult';updateButtons();},650);}
+function waterReact(t){switch(t.wfx){
+  case'thrash':PM.react=1.3;AudioSys.thud();setTimeout(()=>AudioSys.thud(),250);CAM.shake=.35;break;
+  case'scream':PM.react=.6;AudioSys.scream();CAM.shake=.2;break;
+  case'giggle':PM.react=.3;AudioSys.giggle();break;
+  case'absorb':PM.eyeColor.setHex(0x33aaff);PM.eyeGlow=.7;break;
+  case'cry':AudioSys.sob();PM.react=.15;break;
+  case'glow':PM.eyeColor.setHex(0xccff33);PM.eyeGlow=1;break;
+  default:PM.react=.25;}}
+function useIncense(){let accurate=G.day===1;
+  if(P.incenseUsed>0){if(G.goldIncense<=0){toast('ธูปหมดแล้ว (ซื้อธูปทองคำเพื่อจุดซ้ำ)');return;}G.goldIncense--;accurate=true;updateHUD();}
+  P.incenseUsed++;const faint=!accurate&&Math.random()<misleadChance();
+  AudioSys.whoosh();SMOKE.burst=7;G.state='busy';updateButtons();
+  if(faint){SMOKE.target.setHex(0x6b5a40);}else SMOKE.target.setHex(P.type.smokeHex);
+  setTimeout(()=>{if(G.state==='over')return;
+    const txt=faint?'ควันขุ่นมัว อ่านสีไม่ออก':`ควันธูปลอยขึ้นเป็นสี${P.type.smoke}`;
+    say('ควันธูป',txt+(accurate&&P.incenseUsed>1?' (ธูปทองคำ: แม่นยำ)':''));addClue('ควัน',txt+(accurate&&P.incenseUsed>1?' ✔':''));
+    G.state='consult';updateButtons();},1400);}
+function openManual(){let h=`<p>เบาะแสอาจซ้ำกันระหว่างผีบางชนิด ต้องใช้หลายเบาะแสประกอบกัน · ผีที่พบ: วันที่ 1 (ปอบ, กุมารทอง, นางตานี, ตายโหง) · วันที่ 2+ (กระสือ, พราย) · วันที่ 3+ (เปรต, ผีโพง)</p>
+  <table><tr><th>ชนิด</th><th>เบาะแส/อาการ</th><th>ปฏิกิริยาน้ำมนต์</th><th>สีควันธูป</th></tr>`;
+  Object.values(TYPES).forEach(t=>{h+=`<tr class="${t.ghost?'g':'n'}"><td><b>${t.name}</b><br><small>${t.ghost?'ค่าพิธี '+fmt(ghostFee(t)):'คนปกติ · ค่าตรวจ '+fmt(checkFee())}</small></td><td>${t.hint}</td><td>${t.water}</td><td><span class="sw" style="background:#${t.smokeHex.toString(16).padStart(6,'0')}"></span>${t.smoke}</td></tr>`;});
+  h+=`</table><p style="margin-top:8px"><b>ข้อควรระวัง:</b> ตั้งแต่วันที่ 2 คนไข้อาจตอบกำกวม น้ำมนต์อาจให้ผลหลอกตา และควันอาจขุ่นมัว ถ้าจะยืนยันให้สาดหรือจุดซ้ำด้วยของวิเศษ · ดวงตาเรืองแสงวูบเป็นสัญญาณของผี</p>`;
+  $('manBody').innerHTML=h;openOv('manOv');AudioSys.tick();}
+
+/* ===== Diagnosis ===== */
+function openDiag(){$('diagWho').textContent=`คนไข้: ${P.name} · เบาะแสที่มี ${P.clues.length} ข้อ`;
+  $('diagGrid').innerHTML='';Object.values(TYPES).filter(t=>t.ghost).forEach(t=>{const b=document.createElement('button');b.className='btn';
+    b.innerHTML=`${t.name}<small>ค่าพิธี ${fmt(ghostFee(t))}</small>`;b.onclick=()=>diagnose(t.id);$('diagGrid').appendChild(b);});
+  $('diagNone').onclick=()=>diagnose('none');openOv('diagOv');}
+function diagnose(choice){closeOv('diagOv');setChoices([]);G.state='busy';updateButtons();const t=P.type;
+  if(choice==='none'){
+    if(!t.ghost){const fee=checkFee();earn(fee);addSusp(-5);AudioSys.good();
+      say('คุณ (หมอผี)',`${P.name}แค่${t.name} ไม่ได้โดนผีเข้า แนะนำให้พักผ่อนและไปหาหมอ ได้ค่าตรวจ ${fmt(fee)} ชาวบ้านเริ่มเชื่อใจคุณมากขึ้น`,'good');leave(2600);}
+    else{ghostAttack(t.eye);say(t.name,`ฮ่าๆๆ หมอเถื่อน! ข้าคือ${t.name}! (ผีเข้าจริง แต่คุณไล่กลับบ้าน)`,'bad');loseSanity();leave(2800);}
+  }else{const g=TYPES[choice];
+    if(!t.ghost){const fee=ghostFee(g);AudioSys.bell();setTimeout(()=>AudioSys.bell(),700);SMOKE.burst=3;
+      spray(new THREE.Vector3(0,2.3,-1.25),headTarget,0xffcc33,80,1.2,.2);
+      setTimeout(()=>{if(G.state==='over')return;earn(fee);G.faked++;
+        say('พิธีปลอม',`คุณทำพิธีปัด${g.name}อย่างขึงขัง ญาติจ่ายเงิน ${fmt(fee)}... แต่${P.name}ยังมีอาการ${t.name}เหมือนเดิม ชาวบ้านเริ่มซุบซิบ`,'bad');
+        addSusp(rand(15,23)+G.day*3);leave(3000);},1300);}
+    else if(t.id===choice){startExorcism();}
+    else{ghostAttack(t.eye);say(t.name,`ผิดแล้ว! ข้าไม่ใช่${g.name}! ข้าคือ${t.name}!`,'bad');loseSanity();leave(2800);}}}
+
+/* ===== Exorcism (Typing & Voice) ===== */
+const EX={active:false,segs:[],cur:0,time:0,max:0,mode:'type',rec:null,sessPos:0};
+function startExorcism(){G.state='exorcism';EX.active=true;EX.segs=P.type.chant;EX.cur=0;
+  EX.max=Math.max(12,22+G.bonusTime-Math.min(8,(G.day-1)*1.5));EX.time=EX.max;EX.mode=G.chantMode;
+  $('exoTitle').textContent=`ไล่${P.type.name}! (${Math.round(EX.max)} วินาที)`;
+  $('dialog').classList.add('hidden');$('actions').classList.add('hidden');$('exo').classList.remove('hidden');
+  AudioSys.bell();PM.eyeColor.setHex(P.type.eye);PM.eyeGlow=1;CAM.shake=.4;setupMode();}
+function setupMode(){$('exoMode').textContent=EX.mode==='type'?'🎙 สลับเป็นโหมดไมค์':'⌨ สลับเป็นโหมดพิมพ์';
+  $('typeBox').classList.toggle('hidden',EX.mode!=='type');$('voiceBox').classList.toggle('hidden',EX.mode!=='voice');renderChant();
+  if(EX.mode==='type'){stopVoice();$('exoInput').value='';renderTarget('');setTimeout(()=>$('exoInput').focus(),50);}else startVoice();}
+function renderChant(){$('chant').innerHTML=EX.segs.map((s,i)=>`<span class="seg ${i<EX.cur?'done':i===EX.cur?'cur':''}">${EX.mode==='voice'?s[0].replace(s[1],'<u>'+s[1]+'</u>'):s[0]}</span>`).join(' ');}
+function renderTarget(val){if(EX.cur>=EX.segs.length)return;const tgt=EX.segs[EX.cur][0];let k=0;
+  while(k<val.length&&k<tgt.length&&val[k]===tgt[k])k++;
+  $('exoInput').classList.toggle('err',k<val.length);
+  let kk=k;while(kk>0&&/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(tgt[kk]||''))kk--;
+  $('target').innerHTML=`<span class="ok">${tgt.slice(0,kk)}</span><span>${tgt.slice(kk)}</span>`;}
+function checkTyping(){if(!EX.active||EX.mode!=='type')return;const val=$('exoInput').value.replace(/\s+/g,'');
+  if(val===EX.segs[EX.cur][0]){$('exoInput').value='';advanceSeg();return;}renderTarget(val);if(val.length)AudioSys.tick();}
+function advanceSeg(){EX.cur++;AudioSys.bell();PM.react=.9;
+  spray(new THREE.Vector3(rand(-.3,.3),1.1,.2),headTarget,0xffc040,60,2,.5);
+  renderChant();if(EX.cur>=EX.segs.length){exorcismSuccess();return;}if(EX.mode==='type')renderTarget('');}
+function startVoice(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast('เบราว์เซอร์ไม่รองรับการรับเสียง เปลี่ยนเป็นโหมดพิมพ์');EX.mode='type';setupMode();return;}
+  stopVoice();const r=new SR();r.lang='th-TH';r.continuous=true;r.interimResults=true;EX.sessPos=0;
+  r.onresult=e=>{let txt='';for(let i=0;i<e.results.length;i++)txt+=e.results[i][0].transcript;const norm=txt.replace(/\s+/g,'');
+    $('heard').textContent='ได้ยิน: '+txt.slice(-60);
+    while(EX.active&&EX.cur<EX.segs.length){const k=EX.segs[EX.cur][1];const idx=norm.indexOf(k,EX.sessPos);if(idx<0)break;EX.sessPos=idx+k.length;advanceSeg();}};
+  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){toast('ไม่ได้รับอนุญาตให้ใช้ไมค์ เปลี่ยนเป็นโหมดพิมพ์');EX.mode='type';setupMode();}};
+  r.onend=()=>{if(EX.active&&EX.mode==='voice'&&EX.rec===r){EX.sessPos=0;try{r.start();}catch(err){}}};
+  EX.rec=r;try{r.start();}catch(err){}}
+function stopVoice(){if(EX.rec){const r=EX.rec;EX.rec=null;r.onend=null;try{r.stop();}catch(e){}}}
+function endExoUI(){EX.active=false;stopVoice();$('exo').classList.add('hidden');$('dialog').classList.remove('hidden');$('actions').classList.remove('hidden');$('exoInput').blur();AudioSys.setTension(0);}
+function updateExo(dt){if(!EX.active)return;EX.time-=dt;const r=Math.max(0,EX.time/EX.max);$('exoTime').style.width=r*100+'%';
+  PM.eyeGlow=Math.max(PM.eyeGlow,.85);AudioSys.setTension(1-r);
+  if(Math.random()<dt*(.4+1.6*(1-r))){AudioSys.thud();CAM.shake=Math.max(CAM.shake,.25+(1-r)*.3);}
+  if(EX.time<=0)exorcismFail();}
+function exorcismSuccess(){endExoUI();G.state='busy';const fee=ghostFee(P.type);G.exorcised++;
+  PM.eyeGlow=0;tween(.8,k=>PM.collapse=k);AudioSys.good();SMOKE.target.setHex(0xfff0c0);SMOKE.burst=3;
+  spray(new THREE.Vector3(0,1.7,-1.2),new THREE.Vector3(0,3.2,-1.5),0xffffff,120,1.5,1);
+  say('ไล่ผีสำเร็จ!',`${P.type.name}ออกจากร่าง${P.name}แล้ว! ญาติก้มกราบขอบคุณ และจ่ายค่าพิธี ${fmt(fee)}`,'good');
+  setTimeout(()=>earn(fee),600);setTimeout(()=>tween(.8,k=>PM.collapse=1-k),2200);leave(3200);}
+function exorcismFail(){endExoUI();G.state='busy';ghostAttack(P.type.eye);
+  say(P.type.name,'ทันซะที่ไหน! ข้าไม่ไปไหนทั้งนั้น! (ผีคลุ้มคลั่งพาร่างคนไข้หนีไป)','bad');loseSanity();leave(2800);}
+
+/* ===== Day End & Shop ===== */
+const SHOP=[
+ {name:'จ่ายค่าครู',desc:'ฟื้นฟูไฟตะบะ +1 ดวง (สูงสุด 3)',price:()=>150+G.day*100,can:()=>G.sanity<3,buy:()=>{G.sanity++;updateCandleState();}},
+ {name:'สายสิญจน์ศักดิ์สิทธิ์',desc:'เพิ่มเวลาสวดคาถา +5 วินาที (ถาวร)',price:()=>250+G.bonusTime*30,buy:()=>G.bonusTime+=5},
+ {name:'น้ำมนต์พิเศษ x3',desc:'สาดซ้ำได้อีกครั้งต่อคนไข้ และเห็นปฏิกิริยาแม่นยำ 100%',price:()=>180,buy:()=>G.specialWater+=3},
+ {name:'ธูปทองคำ x3',desc:'จุดซ้ำได้อีกครั้ง และควันแสดงสีของธาตุผีชัดเจน 100%',price:()=>180,buy:()=>G.goldIncense+=3},
+ {name:'ตะกรุดกันผี',desc:'รับการโจมตีของผีแทน 1 ครั้ง',price:()=>300,buy:()=>G.shield++},
+ {name:'ทำบุญล้างชื่อเสียง',desc:'ลดความสงสัยของชาวบ้านลง 30%',price:()=>200+G.day*50,can:()=>G.suspicion>0,buy:()=>G.suspicion=Math.max(0,G.suspicion-30)}];
+function renderShop(){$('shopMoney').textContent=fmt(G.money);$('shopGrid').innerHTML='';
+  SHOP.forEach(it=>{const p=it.price();const ok=G.money>=p&&(!it.can||it.can());const d=document.createElement('div');d.className='item';
+    d.innerHTML=`<h4>${it.name}</h4><p>${it.desc}</p><div class="row"><b>${fmt(p)}</b></div>`;
+    const b=document.createElement('button');b.className='btn';b.textContent='ซื้อ';b.disabled=!ok;
+    b.onclick=()=>{if(G.money<p)return;G.money-=p;it.buy();AudioSys.coin();updateHUD();renderShop();};
+    d.querySelector('.row').appendChild(b);$('shopGrid').appendChild(d);});}
+function endDay(){G.state='dayend';updateButtons();setChoices([]);showGameUI(false);const q=quota(G.day);const pass=G.money>=q;
+  let h=`<div class="sum"><div>รายได้วันนี้ <b>${fmt(G.earnedToday)}</b></div><div>เงินในย่าม <b>${fmt(G.money)}</b></div><div>เป้าส่งค่าขึ้นครู <b>${fmt(q)}</b></div></div>`;
+  $('dayTitle').textContent=`จบวันที่ ${G.day}`;
+  if(pass){G.money-=q;h+=`<p class="okmsg">ผ่านเป้า! หักส่งค่าขึ้นครูแล้ว เหลือ <b>${fmt(G.money)}</b></p>`;$('dayBody').innerHTML=h;
+    $('shopWrap').classList.remove('hidden');renderShop();$('dayBtn').textContent=`เปิดสำนักวันที่ ${G.day+1} →`;
+    $('dayBtn').onclick=()=>{closeOv('dayOv');G.day++;G.suspicion=Math.max(0,G.suspicion-10);startDay();};AudioSys.coin();}
+  else{h+=`<p class="badmsg">ทำเงินไม่ถึงเป้า... ครูบาอาจารย์ไม่พอใจ</p>`;$('dayBody').innerHTML=h;$('shopWrap').classList.add('hidden');
+    $('dayBtn').textContent='ยอมรับชะตากรรม';$('dayBtn').onclick=()=>{closeOv('dayOv');gameOver('ทำเงินไม่ถึงเป้า ครูตัดหางปล่อยวัด วิชาอาคมเสื่อมสิ้น');};AudioSys.bad();}
+  openOv('dayOv');}
+function gameOver(reason){G.state='over';endExoUI();['manOv','diagOv','dayOv'].forEach(closeOv);showGameUI(false);
+  FX.red=1;CAM.shake=1;AudioSys.bang();
+  $('overReason').textContent=reason;
+  $('overStats').innerHTML=`อยู่รอดถึงวันที่ <b>${G.day}</b> · ไล่ผีสำเร็จ <b>${G.exorcised}</b> ครั้ง · หลอกทำพิธี <b>${G.faked}</b> ครั้ง · รายได้รวม <b>${fmt(G.totalEarned)}</b>`;
+  setTimeout(()=>openOv('overOv'),900);}
+
+/* ================= INPUT ================= */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function hitAction(){ray.setFromCamera(ndc,camera);const hits=ray.intersectObjects(clickables,true);return hits.length?hits[0].object.userData.action:null;}
+const TIPS={water:'ขันน้ำมนต์ [2]',incense:'กระถางธูป [3]',manual:'สมุดคู่มือหมอผี [4]',ask:'ซักถามอาการ [1]',diagnose:'ผ้ายันต์ · วินิจฉัย [5]',bell:'กระดิ่ง',candle:'เทียนไฟตะบะ'};
+addEventListener('mousemove',e=>{const mx=e.clientX/innerWidth*2-1,my=e.clientY/innerHeight*2-1;CAM.tx=-mx*.3;CAM.ty=-my*.12;
+  if(!camera)return;ndc.set(mx,-my);const tip=$('tip');
+  if(e.target.id!=='c'||anyOv()||EX.active||G.state==='start'){tip.style.display='none';document.body.style.cursor='';return;}
+  const a=hitAction();if(a){tip.style.display='block';tip.textContent=TIPS[a];tip.style.left=e.clientX+14+'px';tip.style.top=e.clientY+14+'px';document.body.style.cursor='pointer';}
+  else{tip.style.display='none';document.body.style.cursor='';}});
+$('c').addEventListener('click',e=>{if(anyOv()||EX.active||G.state==='start')return;ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight*2-1));const a=hitAction();if(a)doAction(a);});
+document.querySelectorAll('#actions button').forEach(b=>b.onclick=()=>doAction(b.dataset.act));
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='Escape'){closeOv('manOv');closeOv('diagOv');return;}
+  if($('manOv').classList.contains('show')&&(e.key==='4'||e.key==='m')){closeOv('manOv');return;}
+  if(anyOv()||EX.active)return;
+  const map={'1':'ask','2':'water','3':'incense','4':'manual','m':'manual','5':'diagnose'};if(map[e.key])doAction(map[e.key]);});
+$('exoInput').addEventListener('input',checkTyping);
+$('exoInput').addEventListener('keydown',e=>{if(e.key==='Enter')checkTyping();});
+$('exoMode').onclick=()=>{EX.mode=EX.mode==='type'?'voice':'type';setupMode();};
+$('mType').onclick=()=>{G.chantMode='type';$('mType').classList.add('sel');$('mVoice').classList.remove('sel');};
+$('mVoice').onclick=()=>{G.chantMode='voice';$('mVoice').classList.add('sel');$('mType').classList.remove('sel');
+  if(!(window.SpeechRecognition||window.webkitSpeechRecognition))toast('เบราว์เซอร์นี้ไม่รองรับ แนะนำให้ใช้ Chrome หรือ Edge');};
+$('startBtn').onclick=()=>{AudioSys.init();closeOv('startOv');newGame();};
+$('restartBtn').onclick=()=>{closeOv('overOv');PM.x=-4;newGame();};
+addEventListener('resize',()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+/* ================= LOOP ================= */
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  updateCandles(dt,t);updateSmoke(dt,t);updateSpray(dt);updateDust(dt,t);updatePatient(dt,t);updateTweens(dt);updateCamera(dt,t);updateExo(dt);
+  FX.red=Math.max(0,FX.red-dt*1.1);flashLight.intensity=FX.red*6;$('flash').style.opacity=FX.red*.55;
+  renderer.render(scene,camera);}
+initScene();renderFlamesHUD();animate();
+</script>
+</body>
+</html>
